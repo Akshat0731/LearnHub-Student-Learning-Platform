@@ -13,6 +13,7 @@ LearnHub is a full-stack student learning platform designed to make online learn
 
 ## Tech Stack
 
+<<<<<<< HEAD
 - **Frontend:** EJS, HTML, CSS, JavaScript, Bootstrap
 - **Backend:** Node.js, Express.js
 - **Database:** MongoDB, Mongoose
@@ -36,6 +37,17 @@ LearnHub is a full-stack student learning platform designed to make online learn
 | `/admin` | Displays the administrative dashboard |
 
 *Note: Adjust the route paths to match the actual endpoints defined in the project.*
+=======
+- **Frontend:** React, React Router, Vite, CSS
+- **Backend:** Node.js, Express.js
+- **Database:** MongoDB, Mongoose
+- **Authentication:** express-session, bcrypt
+- **Other Tools:** Git, GitHub
+
+## Setup
+
+See [LearnHub/README.md](LearnHub/README.md) for run commands and API routes.
+>>>>>>> 794cb86 (add readme)
 
 ## Database Models
 
@@ -46,7 +58,11 @@ LearnHub is a full-stack student learning platform designed to make online learn
 
 ## Key Highlights
 
+<<<<<<< HEAD
 - Full-stack web application with server-side rendering.
+=======
+- Full-stack web application with a React frontend and REST API.
+>>>>>>> 794cb86 (add readme)
 - MongoDB-based data persistence using Mongoose.
 - Session-based authentication and protected routes.
 - Course enrollment and progress management.
