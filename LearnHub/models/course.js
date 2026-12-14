@@ -1,5 +1,6 @@
 const mongoose = require("mongoose");
 const Schema = mongoose.Schema;
+const {imageUrl} = require("../utils/media.js");
 const Enrollment = require("./enrollment.js");
 const Feedback = require("./feedback.js");
 
@@ -49,6 +50,7 @@ const courseSchema = new Schema({
             ret.course_id = ret._id.toString();
             delete ret._id;
             delete ret.__v;
+            ret.image_url = imageUrl(ret.image_url) || "";     // also repairs paths saved by older versions
             return ret;
         },
     },

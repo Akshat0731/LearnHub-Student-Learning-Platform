@@ -1,4 +1,5 @@
 const Joi = require("joi");
+const media = require("./utils/media.js");
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const objectId = Joi.string().trim().hex().length(24);
@@ -10,7 +11,8 @@ module.exports.registerSchema = Joi.object({
     name : Joi.string().trim().required(),
     email : Joi.string().trim().lowercase().pattern(EMAIL_RE).required()
         .messages({"string.pattern.base":"Invalid email address."}),
-    password : Joi.string().trim().required(),
+    password : Joi.string().trim().min(6).required()
+        .messages({"string.min":"Password must be at least 6 characters."}),
     confirm_password : Joi.string().trim().required().valid(Joi.ref("password"))
         .messages({"any.only":"Passwords do not match."}),
 }).messages({
@@ -32,6 +34,7 @@ module.exports.contactSchema = Joi.object({
     name : Joi.string().trim().required(),
     email : Joi.string().trim().pattern(EMAIL_RE).required()
         .messages({"string.pattern.base":"Invalid email format"}),
+    subject : Joi.string().trim().allow("").max(200).default(""),
     message : Joi.string().trim().required(),
 }).messages({
     "any.required":"All fields are required",
@@ -48,10 +51,23 @@ module.exports.courseSchema = Joi.object({
     video_count : Joi.number().integer().min(1).empty("").default(1),
     image_url : Joi.string().trim().allow("").default(""),
 }).custom((course,helpers)=>{
-    if(!course.youtube_video_id && !course.youtube_playlist_id){
+    // accept full YouTube links as well as plain IDs
+    let video = media.videoId(course.youtube_video_id);
+    let playlist = media.playlistId(course.youtube_playlist_id);
+    // a playlist link pasted into the video box
+    if(!playlist && video === null) playlist = media.playlistId(course.youtube_video_id);
+    if(!playlist && video === null) return helpers.message("That is not a valid YouTube video link or ID.");
+    if(playlist === null) return helpers.message("That is not a valid YouTube playlist link or ID.");
+    video = video || "";
+    if(!video && !playlist){
         return helpers.message("Please enter either a YouTube Video ID or a Playlist ID.");
     }
-    return course;
+    const image = media.imageUrl(course.image_url);
+    if(image === null){
+        return helpers.message("That image path is on your computer. Use the upload button instead.");
+    }
+    return {...course,youtube_video_id:video,youtube_playlist_id:playlist,image_url:image,
+        video_count:playlist ? course.video_count : 1};
 }).messages({
     "any.required":"All required fields must be filled",
     "string.empty":"All required fields must be filled",
@@ -69,6 +85,11 @@ module.exports.enrollmentSchema = Joi.object({
         "string.hex":"Course not found",
         "string.length":"Course not found",
     }),
+});
+
+module.exports.progressSchema = Joi.object({
+    video_id : Joi.string().trim().pattern(/^[\w-]{1,64}$/).required(),
+    total_videos : Joi.number().integer().min(1).max(5000),
 });
 
 const ratingFields = {
@@ -92,11 +113,6 @@ module.exports.feedbackSchema = Joi.object({
         "string.hex":"Invalid course",
         "string.length":"Invalid course",
     }),
-    ...ratingFields,
-}).messages(feedbackMessages);
-
-// Website form: the course id comes from the url (/courses/:id/feedback)
-module.exports.feedbackFormSchema = Joi.object({
     ...ratingFields,
 }).messages(feedbackMessages);
 

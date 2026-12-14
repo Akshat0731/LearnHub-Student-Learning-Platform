@@ -12,6 +12,11 @@ const contactSchema = new Schema({
         required:true,
         trim:true,
     },
+    subject:{
+        type:String,
+        default:"",
+        trim:true,
+    },
     message:{
         type:String,
         required:true,

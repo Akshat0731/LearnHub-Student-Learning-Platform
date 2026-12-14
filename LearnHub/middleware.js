@@ -1,54 +1,37 @@
 const ExpressError = require("./utils/ExpressError");
 const schemas = require("./schema.js");
+const User = require("./models/user.js");
+const {removeUpload} = require("./utils/upload.js");
 
-const isApiRequest = (req) => req.originalUrl.startsWith("/api");
 const OBJECT_ID_RE = /^[0-9a-fA-F]{24}$/;
 
 module.exports.isValidId = (id) => typeof id === "string" && OBJECT_ID_RE.test(id);
 
 // ---------- auth ----------
 
-// Pages: flash a message and send the person to /login (and bring them back after login).
-// API (/api/...): JSON error from the error handler.
+// a deleted user (or a changed role) must not keep working through an old session
+module.exports.checkSessionUser = async (req,res,next) =>{
+    if(req.session.user){
+        const user = await User.findById(req.session.user.user_id,"role");
+        if(user){
+            req.session.user.role = user.role;
+        }else{
+            delete req.session.user;
+        }
+    }
+    next();
+}
+
 module.exports.isLoggedIn = (req,res,next) =>{
     if(!req.session.user){
-        if(isApiRequest(req)){
-            throw new ExpressError(401,"User not logged in");
-        }
-        if(req.method === "GET"){
-            req.session.redirectUrl = req.originalUrl;
-        }
-        req.flash("error","You must be logged in first!");
-        return res.redirect("/login");
+        throw new ExpressError(401,"You must be logged in first!");
     }
     next();
 }
 
 module.exports.isAdmin = (req,res,next) =>{
-    if(!req.session.user){
-        if(isApiRequest(req)){
-            throw new ExpressError(403,"Access denied");
-        }
-        if(req.method === "GET"){
-            req.session.redirectUrl = req.originalUrl;
-        }
-        req.flash("error","You must be logged in first!");
-        return res.redirect("/login");
-    }
-    if(req.session.user.role !== "admin"){
-        if(isApiRequest(req)){
-            throw new ExpressError(403,"Access denied");
-        }
-        req.flash("error","Access denied. Admins only.");
-        return res.redirect("/");
-    }
-    next();
-}
-
-// copies the saved url into res.locals before login regenerates the session
-module.exports.saveRedirectUrl = (req,res,next) =>{
-    if(req.session.redirectUrl){
-        res.locals.redirectUrl = req.session.redirectUrl;
+    if(req.session.user?.role !== "admin"){
+        throw new ExpressError(403,"Access denied. Admins only.");
     }
     next();
 }
@@ -97,34 +80,14 @@ const validate = (schema,source="body") => (req,res,next) =>{
 }
 module.exports.validate = validate;
 
-// Website forms: a bad input shows a flash message and sends the person back to the form.
-// back = path of the form page, or a function (req) => path
-const validateForm = (schema,back) => (req,res,next) =>{
-    const {error,value} = checkInput(schema,req,"body");
-    if(error){
-        req.flash("error",error.details[0].message);
-        return res.redirect(typeof back === "function" ? back(req) : back);
-    }
-    req.body = value;
-    next();
-}
-module.exports.validateForm = validateForm;
-
 module.exports.validateRegister = validate(schemas.registerSchema);
 module.exports.validateLogin = validate(schemas.loginSchema);
 module.exports.validateContact = validate(schemas.contactSchema);
 module.exports.validateCourse = validate(schemas.courseSchema);
 module.exports.validateEnrollment = validate(schemas.enrollmentSchema);
+module.exports.validateProgress = validate(schemas.progressSchema);
 module.exports.validateFeedback = validate(schemas.feedbackSchema);
 module.exports.validateFeedbackQuery = validate(schemas.feedbackQuerySchema,"query");
-
-// the same checks as forms (flash + redirect back)
-module.exports.formRegister = validateForm(schemas.registerSchema,"/register");
-module.exports.formLogin = validateForm(schemas.loginSchema,"/login");
-module.exports.formContact = validateForm(schemas.contactSchema,"/contact");
-module.exports.formFeedback = validateForm(schemas.feedbackFormSchema,(req)=>`/courses/${req.params.id}/feedback`);
-module.exports.formNewCourse = validateForm(schemas.courseSchema,"/admin/courses/new");
-module.exports.formEditCourse = validateForm(schemas.courseSchema,(req)=>`/admin/courses/${req.params.id}/edit`);
 
 // validateId("Course") rejects /:id values that are not a real ObjectId with "Course not found"
 module.exports.validateId = (label="Item") => (req,res,next) =>{
@@ -137,12 +100,15 @@ module.exports.validateId = (label="Item") => (req,res,next) =>{
 // ---------- error handling ----------
 
 module.exports.notFound = (req,res,next) =>{
-    next(new ExpressError(404,isApiRequest(req) ? "Not found" : "Page Not Found"));
+    next(new ExpressError(404,"Not found"));
 }
 
 // The one and only error handler. Everything that throws (ExpressError, Mongoose,
 // Multer, bad JSON...) ends up here and is turned into a consistent response.
 module.exports.errorHandler = (err,req,res,next) =>{
+    if(req.file){                                             // the request failed, drop its uploaded picture
+        removeUpload(`/uploads/${req.file.filename}`);
+    }
     if(res.headersSent){
         return next(err);
     }
@@ -181,8 +147,5 @@ module.exports.errorHandler = (err,req,res,next) =>{
         message = "Something went wrong. Try again.";
     }
 
-    if(isApiRequest(req)){
-        return res.status(status).json({status:"error",message});
-    }
-    res.status(status).render("error.ejs",{title:"Error | LearnHub",status,message});
+    res.status(status).json({status:"error",message});
 }

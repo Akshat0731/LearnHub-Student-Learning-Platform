@@ -3,9 +3,6 @@ const ExpressError = require("../../utils/ExpressError");
 
 module.exports.index = async (req,res)=>{
     let courses = await Course.find().sort({_id:-1});
-    if(courses.length === 0){
-        return res.json({status:"error",message:"No courses found"});
-    }
     res.json({status:"success",courses});
 }
 

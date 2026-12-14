@@ -1,6 +1,7 @@
 const express = require("express");
 const wrapAsync = require("../../utils/wrapAsync");
 const router = express.Router();
+const {upload} = require("../../utils/upload.js");
 const {isAdmin,validateCourse,validateId} = require("../../middleware.js");
 const admin = require("../../controllers/api/admin.js");
 
@@ -11,10 +12,10 @@ router.get("/stats",wrapAsync(admin.stats));
 
 router.route("/courses")
 .get(wrapAsync(admin.courses))
-.post(validateCourse,wrapAsync(admin.createCourse));
+.post(upload.single("image"),validateCourse,wrapAsync(admin.createCourse));
 
 router.route("/courses/:id")
-.put(validateId("Course"),validateCourse,wrapAsync(admin.updateCourse))
+.put(validateId("Course"),upload.single("image"),validateCourse,wrapAsync(admin.updateCourse))
 .delete(validateId("Course"),wrapAsync(admin.deleteCourse));
 
 router.get("/users",wrapAsync(admin.users));

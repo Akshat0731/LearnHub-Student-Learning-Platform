@@ -18,6 +18,10 @@ const enrollmentSchema = new Schema({
         min:0,
         max:100,
     },
+    completed_videos:{     // YouTube ids the student has finished
+        type:[String],
+        default:[],
+    },
     enroll_date:{
         type:Date,
         default:Date.now,
